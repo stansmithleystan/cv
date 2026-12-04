@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import './App.css'; // ton fichier CSS existant
+import './CV.css'; // ton fichier CSS existant
 import './CV-mobile.css'; // mise en page mobile first, mode édition et impression PDF (remplace CV-print.css)
 
 /* ------------------------------------------------------------------
@@ -60,10 +60,47 @@ const CV_PAR_DEFAUT = {
 const CLE_STOCKAGE = 'cv-donnees';
 
 /* ------------------------------------------------------------------
+   Correcteur : LanguageTool (service gratuit, sans compte)
+   Limite gratuite : ~20 vérifications par minute, largement suffisant.
+------------------------------------------------------------------ */
+const API_CORRECTEUR = 'https://api.languagetool.org/v2/check';
+
+// Lire / écrire une valeur dans le CV à partir d'un chemin, ex : ['experiences', 0, 'poste']
+const lire = (obj, chemin) => chemin.reduce((o, k) => (o == null ? o : o[k]), obj);
+const ecrire = (obj, chemin, valeur) => {
+  lire(obj, chemin.slice(0, -1))[chemin[chemin.length - 1]] = valeur;
+};
+
+// Liste de tous les textes à corriger
+// (le nom, le prénom et le contact sont exclus : ils seraient signalés comme fautes)
+function listerChamps(cv) {
+  const champs = [['titre']];
+  ['competences', 'savoirEtre', 'interets'].forEach((cle) =>
+    cv[cle].forEach((_, i) => champs.push([cle, i]))
+  );
+  cv.experiences.forEach((exp, i) => {
+    champs.push(['experiences', i, 'poste'], ['experiences', i, 'entreprise']);
+    exp.missions.forEach((_, j) => champs.push(['experiences', i, 'missions', j]));
+  });
+  cv.formations.forEach((_, i) =>
+    champs.push(['formations', i, 'diplome'], ['formations', i, 'detail'])
+  );
+  return champs.filter((chemin) => (lire(cv, chemin) || '').trim() !== '');
+}
+
+/* ------------------------------------------------------------------
    Petits composants réutilisables
 ------------------------------------------------------------------ */
 
 // Texte simple en lecture, champ de saisie en mode édition
+// Correcteur du navigateur / du téléphone : fautes soulignées en rouge, correction auto sur mobile
+const CORRECTION_NATIVE = {
+  spellCheck: true,
+  lang: 'fr',
+  autoCorrect: 'on',
+  autoCapitalize: 'sentences',
+};
+
 function Champ({ edition, valeur, onChange, multiligne = false, placeholder = '' }) {
   if (!edition) return <>{valeur}</>;
   return multiligne ? (
@@ -73,6 +110,7 @@ function Champ({ edition, valeur, onChange, multiligne = false, placeholder = ''
       value={valeur}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
+      {...CORRECTION_NATIVE}
     />
   ) : (
     <input
@@ -81,7 +119,23 @@ function Champ({ edition, valeur, onChange, multiligne = false, placeholder = ''
       value={valeur}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
+      {...CORRECTION_NATIVE}
     />
+  );
+}
+
+// Affiche une faute dans son contexte : « …avant [faute] après… »
+function Extrait({ texte, offset, longueur }) {
+  const debut = Math.max(0, offset - 25);
+  const fin = Math.min(texte.length, offset + longueur + 25);
+  return (
+    <span className='extrait'>
+      {debut > 0 && '…'}
+      {texte.slice(debut, offset)}
+      <mark>{texte.slice(offset, offset + longueur) || ' '}</mark>
+      {texte.slice(offset + longueur, fin)}
+      {fin < texte.length && '…'}
+    </span>
   );
 }
 
@@ -118,6 +172,14 @@ export default function CV() {
     }
   });
   const [edition, setEdition] = useState(false);
+
+  // Résultat du correcteur : etat = 'inactif' | 'chargement' | 'ok' | 'erreur'
+  const [verif, setVerif] = useState({ etat: 'inactif', fautes: [] });
+
+  // Indique au navigateur que la page est en français (meilleur correcteur natif)
+  useEffect(() => {
+    document.documentElement.lang = 'fr';
+  }, []);
 
   // Sécurité : s'assure que la page est bien à l'échelle sur mobile
   useEffect(() => {
@@ -181,6 +243,80 @@ export default function CV() {
     }, 100);
   };
 
+  // Envoie tout le texte du CV au correcteur en UNE seule requête,
+  // puis retrouve à quel champ appartient chaque faute
+  const verifierOrthographe = async () => {
+    setVerif({ etat: 'chargement', fautes: [] });
+
+    const segments = [];
+    let texteComplet = '';
+    listerChamps(cv).forEach((chemin) => {
+      const texte = lire(cv, chemin);
+      segments.push({ chemin, texte, debut: texteComplet.length, fin: texteComplet.length + texte.length });
+      texteComplet += texte + '\n\n';
+    });
+
+    try {
+      const reponse = await fetch(API_CORRECTEUR, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ text: texteComplet, language: 'fr' }),
+      });
+      if (!reponse.ok) throw new Error(`Erreur ${reponse.status}`);
+      const donnees = await reponse.json();
+
+      const fautes = donnees.matches
+        .map((m, n) => {
+          const seg = segments.find((s) => m.offset >= s.debut && m.offset < s.fin);
+          if (!seg) return null;
+          return {
+            id: n,
+            chemin: seg.chemin,
+            texte: seg.texte, // texte du champ au moment de la vérification
+            offset: m.offset - seg.debut,
+            longueur: m.length,
+            message: m.message,
+            suggestions: m.replacements.slice(0, 3).map((r) => r.value),
+          };
+        })
+        .filter(Boolean);
+
+      setVerif({ etat: 'ok', fautes });
+    } catch {
+      setVerif({ etat: 'erreur', fautes: [] });
+    }
+  };
+
+  const memeChamp = (a, b) => a.chemin.join('.') === b.chemin.join('.');
+
+  // Remplace la faute par la suggestion choisie
+  const appliquerCorrection = (faute, remplacement) => {
+    const texteActuel = lire(cv, faute.chemin);
+    if (texteActuel !== faute.texte) {
+      window.alert('Ce texte a été modifié depuis la vérification. Relance « Vérifier l’orthographe ».');
+      return;
+    }
+    const nouveau =
+      texteActuel.slice(0, faute.offset) + remplacement + texteActuel.slice(faute.offset + faute.longueur);
+    maj((c) => ecrire(c, faute.chemin, nouveau));
+
+    // Décale les autres fautes du même champ situées après celle-ci
+    const decalage = remplacement.length - faute.longueur;
+    setVerif((v) => ({
+      ...v,
+      fautes: v.fautes
+        .filter((f) => f.id !== faute.id)
+        .map((f) =>
+          memeChamp(f, faute)
+            ? { ...f, texte: nouveau, offset: f.offset > faute.offset ? f.offset + decalage : f.offset }
+            : f
+        ),
+    }));
+  };
+
+  const ignorerFaute = (faute) =>
+    setVerif((v) => ({ ...v, fautes: v.fautes.filter((f) => f.id !== faute.id) }));
+
   const reinitialiser = () => {
     if (window.confirm('Revenir au CV de départ ? Toutes les modifications seront perdues.')) {
       setCv(CV_PAR_DEFAUT);
@@ -214,11 +350,49 @@ export default function CV() {
         <button onClick={() => setEdition(!edition)}>
           {edition ? '✔ Terminer la modification' : '✎ Modifier le CV'}
         </button>
+        <button onClick={verifierOrthographe} disabled={verif.etat === 'chargement'}>
+          {verif.etat === 'chargement' ? 'Vérification…' : 'Vérifier l’orthographe'}
+        </button>
         <button onClick={enregistrerPDF}>Enregistrer en PDF</button>
         <button className='secondaire' onClick={reinitialiser}>
           Réinitialiser
         </button>
       </div>
+
+      {/* ---------- Résultats du correcteur (cachés dans le PDF) ---------- */}
+      {(verif.etat === 'ok' || verif.etat === 'erreur') && (
+        <div className='panneau-verif no-print'>
+          <div className='panneau-entete'>
+            <strong>
+              {verif.etat === 'erreur'
+                ? 'Le correcteur est injoignable. Vérifie ta connexion et réessaie dans une minute.'
+                : verif.fautes.length === 0
+                ? '✔ Aucune faute trouvée'
+                : `${verif.fautes.length} correction${verif.fautes.length > 1 ? 's' : ''} proposée${verif.fautes.length > 1 ? 's' : ''}`}
+            </strong>
+            <button className='btn-fermer' onClick={() => setVerif({ etat: 'inactif', fautes: [] })}>
+              Fermer
+            </button>
+          </div>
+
+          {verif.fautes.map((f) => (
+            <div className='faute' key={f.id}>
+              <Extrait texte={f.texte} offset={f.offset} longueur={f.longueur} />
+              <div className='faute-message'>{f.message}</div>
+              <div className='faute-actions'>
+                {f.suggestions.map((s) => (
+                  <button key={s} className='btn-suggestion' onClick={() => appliquerCorrection(f, s)}>
+                    {s || '(supprimer)'}
+                  </button>
+                ))}
+                <button className='btn-ignorer' onClick={() => ignorerFaute(f)}>
+                  Ignorer
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div ref={refCv} className={`main ${edition ? 'mode-edition' : ''}`}>
         <div className='home'>

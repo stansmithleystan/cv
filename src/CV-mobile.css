@@ -162,6 +162,89 @@ img {
   cursor: pointer;
 }
 
+.toolbar button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* ---------- Panneau du correcteur ---------- */
+.panneau-verif {
+  margin: 0 10px 16px;
+  padding: 12px;
+  font-family: sans-serif;
+  font-size: 15px;
+  background: #fffdf3;
+  border: 1px solid #e6d9a2;
+  border-radius: 8px;
+}
+
+.panneau-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.btn-fermer {
+  min-height: 36px;
+  padding: 4px 12px;
+  color: #333;
+  background: #eee;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.faute {
+  padding: 10px 0;
+  border-top: 1px solid #eee3b8;
+}
+
+.extrait {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.extrait mark {
+  padding: 0 2px;
+  background: #ffd6d6;
+  border-bottom: 2px solid #c0392b;
+}
+
+.faute-message {
+  margin: 4px 0 8px;
+  font-size: 13px;
+  color: #666;
+}
+
+.faute-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.btn-suggestion,
+.btn-ignorer {
+  min-height: 36px;
+  padding: 4px 12px;
+  font-size: 15px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.btn-suggestion {
+  color: #fff;
+  background: #27ae60;
+  border: none;
+}
+
+.btn-ignorer {
+  color: #555;
+  background: transparent;
+  border: 1px solid #bbb;
+}
+
 /* ---------- Petite tablette (≥ 480px) : boutons de la barre sur une ligne ---------- */
 @media (min-width: 480px) {
   .toolbar button {
@@ -195,6 +278,11 @@ img {
 
   .toolbar button {
     flex: 0 0 auto;
+  }
+
+  .panneau-verif {
+    max-width: 210mm;
+    margin: 0 auto 16px;
   }
 
   .main {
