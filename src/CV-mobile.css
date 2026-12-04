@@ -1,0 +1,306 @@
+/* ==================================================================
+   CV – mise en page MOBILE FIRST + mode édition + impression PDF
+   À importer APRÈS CV.css (il remplace CV-print.css)
+
+   Principe :
+   - les styles de base visent le téléphone (une seule colonne)
+   - à partir de 768px (tablette / ordinateur) : 2 colonnes, format A4
+   - à l'impression (PDF) : toujours 2 colonnes, une page A4
+================================================================== */
+
+/* ---------- Base (téléphone) ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Barre d'outils collée en haut de l'écran, boutons larges faciles à toucher */
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+  background: #f4f4f4;
+  border-bottom: 1px solid #ddd;
+  font-family: sans-serif;
+}
+
+.toolbar button {
+  flex: 1 1 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 16px;
+  color: #fff;
+  background: #2b5797;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.toolbar button:hover {
+  background: #1e3f6e;
+}
+
+.toolbar button.secondaire {
+  color: #333;
+  background: #ddd;
+}
+
+.toolbar button.secondaire:hover {
+  background: #c8c8c8;
+}
+
+/* Le CV : une colonne, toute la largeur, hauteur libre */
+.main {
+  width: 100%;
+  max-width: none;
+  height: auto;
+  margin: 0;
+}
+
+.home {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+}
+
+.test1,
+.test2 {
+  width: 100%;
+  max-width: none;
+  height: auto;
+  overflow: visible; /* rien ne doit être coupé, même en bas de colonne */
+  padding: 24px 20px;
+}
+
+/* Les longs mots (email, noms) passent à la ligne au lieu de déborder */
+.test1,
+.test2,
+.name {
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Mode édition ---------- */
+
+/* Une ligne = le texte (ou le champ) + le bouton ✕ à droite */
+.ligne {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+/* Les champs reprennent la police, la taille et la couleur du CV */
+.champ {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 6px;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: inherit;
+  background: rgba(127, 127, 127, 0.12);
+  border: 1px dashed rgba(127, 127, 127, 0.6);
+  border-radius: 4px;
+  resize: vertical;
+}
+
+.champ:focus {
+  outline: 2px solid #2b5797;
+  background: rgba(127, 127, 127, 0.2);
+}
+
+/* Sur écran tactile : au moins 16px, sinon iPhone zoome à chaque champ */
+@media (pointer: coarse) {
+  .champ {
+    font-size: max(16px, 1em);
+  }
+}
+
+/* Boutons ✕ et + assez grands pour le doigt */
+.btn-suppr {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 14px;
+  line-height: 32px;
+  color: #fff;
+  background: #c0392b;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.btn-ajout {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  margin: 6px 0 10px;
+  padding: 6px 10px;
+  font-size: 15px;
+  color: #2b5797;
+  background: #eef3fb;
+  border: 1px dashed #2b5797;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+/* ---------- Petite tablette (≥ 480px) : boutons de la barre sur une ligne ---------- */
+@media (min-width: 480px) {
+  .toolbar button {
+    flex: 1 1 0;
+  }
+}
+
+/* ---------- Tablette, ordinateur ET impression : 2 colonnes ---------- */
+@media (min-width: 768px), print {
+  .home {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .test1 {
+    flex: 0 0 35%;
+    width: 35%;
+  }
+
+  .test2 {
+    flex: 1 1 auto;
+    width: auto;
+  }
+}
+
+/* ---------- Tablette et ordinateur (écran) : le CV ressemble à une feuille A4 ---------- */
+@media (min-width: 768px) {
+  .toolbar {
+    justify-content: center;
+  }
+
+  .toolbar button {
+    flex: 0 0 auto;
+  }
+
+  .main {
+    max-width: 210mm;
+    min-height: 297mm;
+    margin: 24px auto;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+  }
+
+  .home {
+    min-height: 297mm;
+  }
+
+  .test1,
+  .test2 {
+    padding: 30px 25px;
+  }
+
+  .btn-suppr {
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+    line-height: 24px;
+  }
+
+  .btn-ajout {
+    width: auto;
+    min-height: 0;
+    padding: 3px 10px;
+    font-size: 13px;
+  }
+}
+
+/* ---------- Mesure au format A4 (invisible, juste avant l'impression) ---------- */
+.main.mesure-a4 {
+  position: absolute !important;
+  left: -9999px !important;
+  width: 210mm !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  zoom: 1 !important;
+}
+
+.main.mesure-a4 .home {
+  flex-direction: row;
+  min-height: 0;
+  height: auto;
+}
+
+.main.mesure-a4 .test1 {
+  flex: 0 0 35%;
+  width: 35%;
+  padding: 30px 25px;
+}
+
+.main.mesure-a4 .test2 {
+  flex: 1 1 auto;
+  width: auto;
+  padding: 30px 25px;
+}
+
+/* ---------- Impression / PDF ---------- */
+@page {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  /* Cache la barre d'outils et les boutons + / ✕ */
+  .no-print {
+    display: none !important;
+  }
+
+  /* Garde les couleurs de fond (colonne de gauche, barre, etc.) */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Une seule page A4 : si le contenu est trop long, le CV est réduit
+     (zoom calculé en JS) au lieu d'être coupé. Rien n'est masqué. */
+  .main {
+    zoom: var(--echelle, 1);
+    width: calc(210mm / var(--echelle, 1));
+    max-width: none;
+    height: auto;
+    min-height: calc(296mm / var(--echelle, 1));
+    margin: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  .home {
+    height: auto;
+    min-height: inherit;
+  }
+
+  .test1,
+  .test2 {
+    padding: 30px 25px;
+  }
+}

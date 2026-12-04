@@ -1,0 +1,131 @@
+/* ---------- Barre d'outils (écran uniquement) ---------- */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  background: #f4f4f4;
+  border-bottom: 1px solid #ddd;
+  font-family: sans-serif;
+}
+
+.toolbar button {
+  padding: 7px 16px;
+  font-size: 15px;
+  color: #fff;
+  background: #2b5797;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.toolbar button:hover {
+  background: #1e3f6e;
+}
+
+.toolbar button.secondaire {
+  color: #333;
+  background: #ddd;
+}
+
+.toolbar button.secondaire:hover {
+  background: #c8c8c8;
+}
+
+/* ---------- Mode édition ---------- */
+
+/* Une ligne = le texte (ou le champ) + le bouton ✕ à droite */
+.ligne {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+/* Les champs reprennent la police, la taille et la couleur du CV */
+.champ {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 2px 4px;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: inherit;
+  background: rgba(127, 127, 127, 0.12);
+  border: 1px dashed rgba(127, 127, 127, 0.6);
+  border-radius: 3px;
+  resize: vertical;
+}
+
+.champ:focus {
+  outline: 2px solid #2b5797;
+  background: rgba(127, 127, 127, 0.2);
+}
+
+.btn-suppr {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 12px;
+  line-height: 22px;
+  color: #fff;
+  background: #c0392b;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.btn-ajout {
+  display: block;
+  margin: 4px 0 8px;
+  padding: 3px 10px;
+  font-size: 13px;
+  color: #2b5797;
+  background: #eef3fb;
+  border: 1px dashed #2b5797;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+/* En mode édition, le CV peut dépasser une page pendant qu'on écrit */
+.main.mode-edition {
+  height: auto !important;
+  overflow: visible !important;
+}
+
+/* ---------- Impression / PDF ---------- */
+@page {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  /* Cache la barre d'outils et les boutons + / ✕ */
+  .no-print {
+    display: none !important;
+  }
+
+  /* Garde les couleurs de fond (colonne de gauche, barre, etc.) */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Le CV tient sur une seule page A4 */
+  .main {
+    width: 210mm;
+    height: 297mm;
+    overflow: hidden;
+  }
+}
